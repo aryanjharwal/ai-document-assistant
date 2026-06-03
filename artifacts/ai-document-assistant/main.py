@@ -1,4 +1,5 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from pydantic import BaseModel
 from pypdf import PdfReader
 import io
 
@@ -31,6 +32,18 @@ async def upload_pdf(file: UploadFile = File(...)):
         "num_pages": num_pages,
         "text_preview": extracted_text[:500],
     }
+class SummarizeRequest(BaseModel):
+    text: str
+
+
+@app.post("/summarize")
+def summarize(request: SummarizeRequest):
+    return {
+        "input_length": len(request.text),
+        "summary": "Summary feature coming soon",
+    }
+
+
 @app.get("/about")
 def about():
     return {
