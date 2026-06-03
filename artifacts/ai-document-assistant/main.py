@@ -1,7 +1,9 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
 from pypdf import PdfReader
+from openai import OpenAI
 import io
+import os
 
 app = FastAPI(title="AI Document Assistant")
 
@@ -38,9 +40,32 @@ class SummarizeRequest(BaseModel):
 
 @app.post("/summarize")
 def summarize(request: SummarizeRequest):
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY is not configured.")
+
+    client = OpenAI(api_key=api_key)
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a helpful assistant. Summarize the following text "
+                    "in exactly 3 to 5 concise bullet points. "
+                    "Return only the bullet points, one per line, starting with '•'."
+                ),
+            },
+            {"role": "user", "content": request.text},
+        ],
+    )
+
+    summary = response.choices[0].message.content.strip()
+
     return {
         "input_length": len(request.text),
-        "summary": request.text[:100],
+        "summary": summary,
     }
 
 
