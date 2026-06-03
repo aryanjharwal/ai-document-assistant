@@ -1,4 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from pypdf import PdfReader
+import io
 
 app = FastAPI(title="AI Document Assistant")
 
@@ -17,9 +19,17 @@ async def upload_pdf(file: UploadFile = File(...)):
 
     contents = await file.read()
 
+    reader = PdfReader(io.BytesIO(contents))
+    num_pages = len(reader.pages)
+
+    extracted_text = ""
+    for page in reader.pages:
+        extracted_text += page.extract_text() or ""
+
     return {
         "filename": file.filename,
-        "file_size_bytes": len(contents),
+        "num_pages": num_pages,
+        "text_preview": extracted_text[:500],
     }
 @app.get("/about")
 def about():
