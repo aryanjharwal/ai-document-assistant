@@ -40,7 +40,7 @@ class SummarizeRequest(BaseModel):
 def summarize(request: SummarizeRequest):
     return {
         "input_length": len(request.text),
-        "summary": "Summary feature coming soon",
+        "summary": request.text[:100],
     }
 
 
