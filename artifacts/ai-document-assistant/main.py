@@ -45,6 +45,25 @@ class SummarizeRequest(BaseModel):
     text: str
 
 
+class AskRequest(BaseModel):
+    document_id: str
+    question: str
+
+
+@app.post("/ask")
+def ask(request: AskRequest):
+    if request.document_id not in documents:
+        raise HTTPException(status_code=404, detail=f"Document '{request.document_id}' not found.")
+
+    text = documents[request.document_id]
+
+    return {
+        "document_id": request.document_id,
+        "question": request.question,
+        "document_preview": text[:500],
+    }
+
+
 @app.post("/summarize")
 def summarize(request: SummarizeRequest):
     api_key = os.getenv("OPENAI_API_KEY")
