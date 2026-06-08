@@ -55,12 +55,32 @@ def ask(request: AskRequest):
     if request.document_id not in documents:
         raise HTTPException(status_code=404, detail=f"Document '{request.document_id}' not found.")
 
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY is not configured.")
+
     text = documents[request.document_id]
+
+    prompt = (
+        "Answer ONLY using the provided context.\n"
+        "If the answer is not present in the context, "
+        "say that the information is not available.\n\n"
+        f"Context:\n{text}\n\n"
+        f"Question:\n{request.question}"
+    )
+
+    client = OpenAI(api_key=api_key)
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+    )
+
+    answer = response.choices[0].message.content.strip()
 
     return {
         "document_id": request.document_id,
         "question": request.question,
-        "document_preview": text[:500],
+        "answer": answer,
     }
 
 
