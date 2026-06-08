@@ -4,8 +4,11 @@ from pypdf import PdfReader
 from openai import OpenAI
 import io
 import os
+import uuid
 
 app = FastAPI(title="AI Document Assistant")
+
+documents = {}
 
 
 @app.get("/")
@@ -29,7 +32,11 @@ async def upload_pdf(file: UploadFile = File(...)):
     for page in reader.pages:
         extracted_text += page.extract_text() or ""
 
+    document_id = str(uuid.uuid4())
+    documents[document_id] = extracted_text
+
     return {
+        "document_id": document_id,
         "filename": file.filename,
         "num_pages": num_pages,
         "text_preview": extracted_text[:500],
