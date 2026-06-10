@@ -60,7 +60,7 @@ async def upload_pdf(file: UploadFile = File(...)):
             ids=[f"{document_id}_chunk_{i}" for i in range(len(chunks))],
             embeddings=embeddings,
             documents=chunks,
-            metadatas=[{"document_id": document_id} for _ in chunks],
+            metadatas=[{"document_id": document_id, "chunk_number": i} for i in range(len(chunks))],
         )
 
     return {
@@ -97,6 +97,7 @@ def ask(request: AskRequest):
     )
 
     retrieved_chunks = results["documents"][0] if results["documents"] else []
+    retrieved_metadatas = results["metadatas"][0] if results["metadatas"] else []
     context = "\n\n".join(retrieved_chunks)
 
     prompt = (
@@ -115,11 +116,16 @@ def ask(request: AskRequest):
 
     answer = response.choices[0].message.content.strip()
 
+    sources = [
+        {"chunk_number": meta["chunk_number"], "text": chunk}
+        for meta, chunk in zip(retrieved_metadatas, retrieved_chunks)
+    ]
+
     return {
         "document_id": request.document_id,
         "question": request.question,
         "answer": answer,
-        "retrieved_chunks": retrieved_chunks,
+        "sources": sources,
     }
 
 
