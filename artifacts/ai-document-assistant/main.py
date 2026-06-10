@@ -88,13 +88,22 @@ def ask(request: AskRequest):
     if not api_key:
         raise HTTPException(status_code=503, detail="OPENAI_API_KEY is not configured.")
 
-    text = documents[request.document_id]
+    question_embedding = create_embedding(request.question)
+
+    results = collection.query(
+        query_embeddings=[question_embedding],
+        n_results=3,
+        where={"document_id": request.document_id},
+    )
+
+    retrieved_chunks = results["documents"][0] if results["documents"] else []
+    context = "\n\n".join(retrieved_chunks)
 
     prompt = (
         "Answer ONLY using the provided context.\n"
         "If the answer is not present in the context, "
         "say that the information is not available.\n\n"
-        f"Context:\n{text}\n\n"
+        f"Context:\n{context}\n\n"
         f"Question:\n{request.question}"
     )
 
@@ -110,6 +119,7 @@ def ask(request: AskRequest):
         "document_id": request.document_id,
         "question": request.question,
         "answer": answer,
+        "retrieved_chunks": retrieved_chunks,
     }
 
 
