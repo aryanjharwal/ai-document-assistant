@@ -2,6 +2,7 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
 from pypdf import PdfReader
 from openai import OpenAI
+import chromadb
 import io
 import os
 import uuid
@@ -9,6 +10,9 @@ import uuid
 app = FastAPI(title="AI Document Assistant")
 
 documents = {}
+
+chroma_client = chromadb.Client()
+collection = chroma_client.get_or_create_collection(name="documents")
 
 
 def chunk_text(text: str, chunk_size: int = 500) -> list[str]:
@@ -49,10 +53,21 @@ async def upload_pdf(file: UploadFile = File(...)):
     document_id = str(uuid.uuid4())
     documents[document_id] = extracted_text
 
+    chunks = chunk_text(extracted_text)
+    if chunks:
+        embeddings = [create_embedding(chunk) for chunk in chunks]
+        collection.add(
+            ids=[f"{document_id}_chunk_{i}" for i in range(len(chunks))],
+            embeddings=embeddings,
+            documents=chunks,
+            metadatas=[{"document_id": document_id} for _ in chunks],
+        )
+
     return {
         "document_id": document_id,
         "filename": file.filename,
         "num_pages": num_pages,
+        "chunks_stored": len(chunks) if chunks else 0,
         "text_preview": extracted_text[:500],
     }
 class SummarizeRequest(BaseModel):
