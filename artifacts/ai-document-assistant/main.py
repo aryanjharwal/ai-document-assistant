@@ -10,6 +10,7 @@ import uuid
 app = FastAPI(title="AI Document Assistant")
 
 documents = {}
+chat_histories = {}
 
 chroma_client = chromadb.Client()
 collection = chroma_client.get_or_create_collection(name="documents")
@@ -100,21 +101,32 @@ def ask(request: AskRequest):
     retrieved_metadatas = results["metadatas"][0] if results["metadatas"] else []
     context = "\n\n".join(retrieved_chunks)
 
-    prompt = (
-        "Answer ONLY using the provided context.\n"
-        "If the answer is not present in the context, "
-        "say that the information is not available.\n\n"
-        f"Context:\n{context}\n\n"
-        f"Question:\n{request.question}"
-    )
+    system_message = {
+        "role": "system",
+        "content": (
+            "Answer ONLY using the provided context. "
+            "If the answer is not present in the context, "
+            "say that the information is not available.\n\n"
+            f"Context:\n{context}"
+        ),
+    }
+
+    history = chat_histories.get(request.document_id, [])
+
+    messages = [system_message] + history + [{"role": "user", "content": request.question}]
 
     client = OpenAI(api_key=api_key)
     response = client.chat.completions.create(
         model="gpt-4o-mini",
-        messages=[{"role": "user", "content": prompt}],
+        messages=messages,
     )
 
     answer = response.choices[0].message.content.strip()
+
+    if request.document_id not in chat_histories:
+        chat_histories[request.document_id] = []
+    chat_histories[request.document_id].append({"role": "user", "content": request.question})
+    chat_histories[request.document_id].append({"role": "assistant", "content": answer})
 
     sources = [
         {"chunk_number": meta["chunk_number"], "text": chunk}
@@ -126,6 +138,7 @@ def ask(request: AskRequest):
         "question": request.question,
         "answer": answer,
         "sources": sources,
+        "chat_history": chat_histories[request.document_id],
     }
 
 
