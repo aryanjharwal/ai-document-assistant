@@ -111,7 +111,7 @@ def ask(request: AskRequest):
         ),
     }
 
-    history = chat_histories.get(request.document_id, [])
+    history = chat_histories.get(request.document_id, [])[-5:]  # Keep last 5 messages
 
     messages = [system_message] + history + [{"role": "user", "content": request.question}]
 
