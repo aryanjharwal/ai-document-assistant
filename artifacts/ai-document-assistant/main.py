@@ -15,6 +15,16 @@ def chunk_text(text: str, chunk_size: int = 500) -> list[str]:
     return [text[i:i + chunk_size] for i in range(0, len(text), chunk_size)]
 
 
+def create_embedding(text: str) -> list[float]:
+    api_key = os.getenv("OPENAI_API_KEY")
+    client = OpenAI(api_key=api_key)
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=text,
+    )
+    return response.data[0].embedding
+
+
 @app.get("/")
 def root():
     return {"message": "Hello World",
